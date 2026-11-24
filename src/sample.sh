@@ -9,7 +9,7 @@ cpu_times() {
 }
 
 before=$(cpu_times)
-sleep 1
+sleep 5
 after=$(cpu_times)
 cpu=$(awk -v before="$before" -v after="$after" 'BEGIN {
     if (split(before, start) != 2 || split(after, finish) != 2) exit 1

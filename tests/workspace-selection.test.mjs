@@ -9,7 +9,7 @@ test('samples the selected remote host, hides on local, and discards late result
         { id: 'a', hostId: 'ssh:dev', name: 'Dev workspace' },
         { id: 'local', hostId: 'local', name: 'Local workspace' }
     ]
-    const settings = { serverLabel: '', refreshSeconds: 15 }
+    const settings = { refreshSeconds: 15 }
     const digitPadding = '\u2006\u2009\u2006'
     const onePercent = digitPadding.repeat(2) + '\u{1d7e3}%'
     const ninePercent = digitPadding.repeat(2) + '\u{1d7eb}%'
@@ -107,11 +107,16 @@ test('samples the selected remote host, hides on local, and discards late result
         assert.ok(['cpu', 'memory', 'disk'].every((id) => bar.get(id).tone === 'neutral'))
         assert.match(bar.get('disk').tooltip, /20 GiB available of 100 GiB/)
 
+        settings.useServerShortName = false
         settingsChanged()
         await until(() => pending[1])
         assert.equal(pending[1].host, 'dev.internal')
+        assert.equal(bar.get('server').text, 'SSH')
+        assert.equal(bar.get('cpu').text, onePercent)
         pending[1].finish()
         await until(() => bar.get('cpu')?.text === ninePercent)
+        assert.equal(bar.get('server').text, 'SSH')
+        assert.equal(bar.get('server').tooltip, 'dev01.internal')
         assert.deepEqual(resolvedHosts, ['a'])
 
         select('b')
@@ -121,6 +126,7 @@ test('samples the selected remote host, hides on local, and discards late result
         await until(hidden)
         assert.ok(pending[2].signal.aborted)
 
+        settings.useServerShortName = true
         select('a')
         await until(() => pending[3])
         assert.equal(bar.get('cpu').text, ninePercent)

@@ -103,6 +103,7 @@ export default function activate(orca, { findHost = findWorkspaceHost, readStats
 
     const settingsSubscription = orca.settings.onDidChange(() => {
         controller?.abort()
+        displayedWorkspaceId = null
         if (workspaceId) schedule(0)
     })
     const workspaceSubscription = orca.events.on('workspace.changed', ({ context }) => {
@@ -139,13 +140,15 @@ export async function deactivate() {
 
 function statusItems(settings, workspaceName, stats, { checking = false, error }) {
     const hostname = stats?.hostname ?? workspaceName
-    const shortName = (settings.serverLabel.trim() || stats?.hostname.split('.')[0] || workspaceName).slice(0, 16)
+    const serverLabel = settings.useServerShortName === false
+        ? 'SSH'
+        : (stats?.hostname.split('.')[0] || workspaceName).slice(0, 16)
     const detail = checking ? 'Checking remote stats…' : error
     const tooltip = detail ? `${hostname} · ${detail}` : hostname
     const serverTooltip = tooltip.replace(/[\s\p{Cc}\p{Cf}]+/gu, ' ').slice(0, 256)
     const memoryPercent = stats && Math.round(100 * stats.memoryUsed / stats.memoryTotal)
     const values = stats && [
-        { text: formatPercent(stats.cpu), tooltip: `CPU ${stats.cpu}% utilized over one second` },
+        { text: formatPercent(stats.cpu), tooltip: `CPU ${stats.cpu}% utilized over five seconds` },
         {
             text: formatPercent(memoryPercent),
             tooltip: `RAM ${memoryPercent}% used · ${formatSpace(stats.memoryUsed)} of ${formatSpace(stats.memoryTotal)}`
@@ -159,7 +162,7 @@ function statusItems(settings, workspaceName, stats, { checking = false, error }
     return [
         {
             id: 'server',
-            text: shortName || 'Remote',
+            text: serverLabel || 'Remote',
             tooltip: serverTooltip,
             visible: true
         },
