@@ -1,8 +1,8 @@
 # Remote Stats for Orca
 
-Show the selected remote Linux workspace's server label, CPU utilization, RAM usage, and disk usage on `/` in Orca's status bar. The items are hidden in local workspaces and when no workspace is selected.
+Show the selected remote Linux workspace's server label, CPU utilization, RAM usage, disk usage on `/`, and uptime in Orca's status bar. The items are hidden in local workspaces and when no workspace is selected.
 
-![Orca status bar displaying CPU, RAM, and disk usage percentages](docs/images/status-bar.png)
+![Orca status bar showing CPU, RAM, and disk usage percentages and uptime in hours](docs/images/status-bar.png)
 
 ## Set up
 
@@ -14,4 +14,4 @@ Show the selected remote Linux workspace's server label, CPU utilization, RAM us
 
 Checks run without an Orca tab or a long-running sampler on the server. If a check fails, hover over the server label for the error.
 
-Each monochrome reading pairs an icon with its percentage. The activity, layers, and disk icons identify CPU, RAM, and disk usage. CPU utilization is averaged over five seconds per check. RAM usage is total memory minus available memory, so reclaimable cache counts as available. Disk usage is the root filesystem's used percentage as reported by `df`. Hover over a reading for details.
+The activity, layers, and disk icons show CPU, RAM, and disk usage as percentages. CPU utilization is averaged over five seconds per check. RAM usage is total memory minus available memory, so reclaimable cache counts as available. Disk usage is the root filesystem's used percentage as reported by `df`. The clock icon shows uptime in completed hours. Hover over it to see hours and minutes since boot.

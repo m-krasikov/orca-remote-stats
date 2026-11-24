@@ -4,10 +4,10 @@
   "id": "remote-stats",
   "name": "Remote Stats",
   "version": "0.2.0",
-  "description": "Show CPU, memory and disk usage for the selected remote Linux workspace.",
+  "description": "Show CPU, memory, disk usage, and uptime for the selected remote Linux workspace.",
   "cover": {
     "path": "assets/status-bar.png",
-    "alt": "Orca status bar showing CPU, RAM, and disk usage percentages for a remote workspace."
+    "alt": "Orca status bar showing CPU, RAM, and disk usage percentages and uptime in hours."
   },
   "screenshots": [
     {
@@ -30,7 +30,8 @@
       { "id": "server" },
       { "id": "cpu" },
       { "id": "memory" },
-      { "id": "disk" }
+      { "id": "disk" },
+      { "id": "uptime" }
     ],
     "settings": [
       {

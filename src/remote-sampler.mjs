@@ -43,12 +43,12 @@ export async function readRemoteStats(host, signal) {
 
     const [, hostname, ...fields] = record.trimEnd().split('|')
     const values = fields.map(Number)
-    const [cpu, memoryUsed, memoryTotal, diskFree, diskTotal, diskUsedPercent] = values
-    if (!/^[a-z0-9_.-]+$/i.test(hostname ?? '') || fields.length !== 6 ||
+    const [cpu, memoryUsed, memoryTotal, diskFree, diskTotal, diskUsedPercent, uptimeSeconds] = values
+    if (!/^[a-z0-9_.-]+$/i.test(hostname ?? '') || fields.length !== 7 ||
         !fields.every((field) => /^\d+$/.test(field)) || !values.every(Number.isSafeInteger) ||
         cpu > 100 || memoryTotal === 0 || memoryUsed > memoryTotal ||
         diskTotal === 0 || diskFree > diskTotal) {
         throw new Error('The remote host returned invalid stats.')
     }
-    return { hostname, cpu, memoryUsed, memoryTotal, diskFree, diskTotal, diskUsedPercent }
+    return { hostname, cpu, memoryUsed, memoryTotal, diskFree, diskTotal, diskUsedPercent, uptimeSeconds }
 }

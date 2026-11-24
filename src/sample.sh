@@ -36,4 +36,8 @@ disk=$(printf '%s\n' "$disk" | awk 'NR == 2 {
     printf "%.0f|%.0f|%s", ($4 < 0 ? 0 : $4), $2, $5
 }')
 hostname=$(uname -n)
-printf '\n%s|%s|%s|%s|%s\n' "${1:-ORCA_REMOTE_STATS}" "$hostname" "$cpu" "$memory" "$disk"
+uptime=$(awk 'NR == 1 {
+    if ($1 !~ /^[0-9]+(\.[0-9]+)?$/) exit 1
+    printf "%.0f", int($1)
+}' /proc/uptime)
+printf '\n%s|%s|%s|%s|%s|%s\n' "${1:-ORCA_REMOTE_STATS}" "$hostname" "$cpu" "$memory" "$disk" "$uptime"

@@ -56,7 +56,8 @@ test('samples the selected remote host, hides on local, and discards late result
             memoryTotal: 16777216,
             diskFree: 20971520,
             diskTotal: 104857600,
-            diskUsedPercent: 79
+            diskUsedPercent: 79,
+            uptimeSeconds: 87_678
         }
         return new Promise((resolve) => pending.push({ host, signal, finish: () => resolve(stats) }))
     }
@@ -69,7 +70,7 @@ test('samples the selected remote host, hides on local, and discards late result
         assert.fail('Timed out waiting for the worker')
     }
 
-    const hidden = () => bar.size === 4 && [...bar.values()].every((item) => !item.visible)
+    const hidden = () => bar.size === 5 && [...bar.values()].every((item) => !item.visible)
     activate({
         host: { call },
         log: (message) => logs.push(message),
@@ -104,8 +105,10 @@ test('samples the selected remote host, hides on local, and discards late result
         assert.equal(bar.get('memory').text, digitPadding + '\u{1d7e5}\u{1d7ea}%')
         assert.equal(bar.get('disk').text, digitPadding + '\u{1d7e9}\u{1d7eb}%')
         assert.deepEqual(['cpu', 'memory', 'disk'].map((id) => bar.get(id).icon), ['activity', 'layers', 'database'])
-        assert.ok(['cpu', 'memory', 'disk'].every((id) => bar.get(id).tone === 'neutral'))
+        assert.ok(['cpu', 'memory', 'disk', 'uptime'].every((id) => bar.get(id).tone === 'neutral'))
         assert.match(bar.get('disk').tooltip, /20 GiB available of 100 GiB/)
+        assert.equal(bar.get('uptime').text, '◷ \u{1d7e4}\u{1d7e6}h')
+        assert.equal(bar.get('uptime').tooltip, 'Uptime 24h 21m')
 
         settings.useServerShortName = false
         settingsChanged()

@@ -5,7 +5,8 @@ const gib = 1024 ** 2
 const metrics = [
     { id: 'cpu', label: 'CPU', icon: 'activity' },
     { id: 'memory', label: 'RAM', icon: 'layers' },
-    { id: 'disk', label: 'Space', icon: 'database' }
+    { id: 'disk', label: 'Space', icon: 'database' },
+    { id: 'uptime', label: 'Uptime' }
 ]
 const hiddenItems = ['server', ...metrics.map(({ id }) => id)]
     .map((id) => ({ id, visible: false }))
@@ -147,6 +148,8 @@ function statusItems(settings, workspaceName, stats, { checking = false, error }
     const tooltip = detail ? `${hostname} · ${detail}` : hostname
     const serverTooltip = tooltip.replace(/[\s\p{Cc}\p{Cf}]+/gu, ' ').slice(0, 256)
     const memoryPercent = stats && Math.round(100 * stats.memoryUsed / stats.memoryTotal)
+    const uptimeHours = stats && Math.floor(stats.uptimeSeconds / 3600)
+    const uptimeMinutes = stats && Math.floor((stats.uptimeSeconds % 3600) / 60)
     const values = stats && [
         { text: formatPercent(stats.cpu), tooltip: `CPU ${stats.cpu}% utilized over five seconds` },
         {
@@ -156,6 +159,10 @@ function statusItems(settings, workspaceName, stats, { checking = false, error }
         {
             text: formatPercent(stats.diskUsedPercent),
             tooltip: `Disk space · ${stats.diskUsedPercent}% used · ${formatSpace(stats.diskFree)} available of ${formatSpace(stats.diskTotal)} on /`
+        },
+        {
+            text: `◷ ${tabularDigits(uptimeHours)}h`,
+            tooltip: `Uptime ${uptimeHours}h ${uptimeMinutes}m`
         }
     ]
 
@@ -181,8 +188,11 @@ function formatPercent(value) {
     const digits = String(value)
     // Orca renders plain text. These spaces match one sans-serif digit at status-bar size.
     const padding = '\u2006\u2009\u2006'.repeat(Math.max(0, 3 - digits.length))
-    const fixedWidthDigits = digits.replace(/[0-9]/g, (digit) => String.fromCodePoint(0x1d7e2 + Number(digit)))
-    return `${padding}${fixedWidthDigits}%`
+    return `${padding}${tabularDigits(digits)}%`
+}
+
+function tabularDigits(value) {
+    return String(value).replace(/[0-9]/g, (digit) => String.fromCodePoint(0x1d7e2 + Number(digit)))
 }
 
 function formatSpace(kibibytes) {
