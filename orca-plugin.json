@@ -1,0 +1,43 @@
+{
+  "$schema": "https://raw.githubusercontent.com/stablyai/orca/main/docs/schemas/plugins/orca-plugin.v2.schema.json",
+  "manifestVersion": 2,
+  "id": "remote-stats",
+  "name": "Remote Stats",
+  "version": "0.2.0",
+  "description": "Show CPU, memory and disk usage for the selected remote Linux workspace.",
+  "engines": { "orca": ">=1.4.259" },
+  "execution": "trusted-worker",
+  "pluginApi": 1,
+  "main": "src/worker.mjs",
+  "capabilities": [
+    { "kind": "settings:own" },
+    { "kind": "workspace:read" }
+  ],
+  "contributes": {
+    "events": [{ "on": "workspace.changed" }],
+    "statusBarItems": [
+      { "id": "server" },
+      { "id": "cpu" },
+      { "id": "memory" },
+      { "id": "disk" }
+    ],
+    "settings": [
+      {
+        "key": "serverLabel",
+        "title": "Short server name",
+        "description": "Leave blank to use the server's short hostname.",
+        "type": "string",
+        "default": "",
+        "maxLength": 16
+      },
+      {
+        "key": "refreshSeconds",
+        "title": "Check delay (seconds)",
+        "type": "integer",
+        "default": 15,
+        "minimum": 5,
+        "maximum": 3600
+      }
+    ]
+  }
+}

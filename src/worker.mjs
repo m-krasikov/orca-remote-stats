@@ -1,0 +1,188 @@
+import { readRemoteStats } from './remote-sampler.mjs'
+import { findWorkspaceHost } from './workspace-host.mjs'
+
+const gib = 1024 ** 2
+const metrics = [
+    { id: 'cpu', label: 'CPU', icon: 'activity' },
+    { id: 'memory', label: 'RAM', icon: 'layers' },
+    { id: 'disk', label: 'Space', icon: 'database' }
+]
+const hiddenItems = ['server', ...metrics.map(({ id }) => id)]
+    .map((id) => ({ id, visible: false }))
+
+let stop
+
+export default function activate(orca, { findHost = findWorkspaceHost, readStats = readRemoteStats } = {}) {
+    let timer
+    let controller
+    let running
+    const remoteWorkspaces = new Map()
+    const recentSamples = new Map()
+    let barWrites = Promise.resolve()
+    let workspaceId = null
+    let displayedWorkspaceId = null
+    let lastSampleError
+
+    function writeBar(items, signal) {
+        const write = barWrites.then(async () => {
+            if (signal?.aborted) return
+            const results = await Promise.allSettled(
+                items.map((item) => orca.host.call('statusBar.update', item, { signal }))
+            )
+            const failed = results.find((result) => result.status === 'rejected')
+            if (failed) throw failed.reason
+        })
+        barWrites = write.catch(() => {})
+        return write
+    }
+
+    async function refresh(id, signal) {
+        const started = performance.now()
+        let target = remoteWorkspaces.get(id)
+        if (!target) {
+            const { workspaces } = await orca.host.call('workspace.list', {}, { signal })
+            const workspace = workspaces.find((item) => item.id === id)
+            if (workspace && !/^(ssh|runtime):/.test(workspace.hostId ?? '')) {
+                await writeBar(hiddenItems, signal)
+                return null
+            }
+            target = await findHost(id, workspace, signal)
+            signal.throwIfAborted()
+            if (!target) return 15_000
+            remoteWorkspaces.set(id, target)
+        }
+
+        const { settings } = await orca.host.call('settings.get', {}, { signal })
+        const refreshMs = settings.refreshSeconds * 1000
+        if (displayedWorkspaceId !== id) {
+            const cached = recentSamples.get(id)
+            const sample = cached && performance.now() - cached.sampledAt < refreshMs ? cached.stats : undefined
+            await writeBar(statusItems(settings, target.name, sample, { checking: true }), signal)
+            signal.throwIfAborted()
+            displayedWorkspaceId = id
+        }
+
+        signal.throwIfAborted()
+        let stats
+        let errorMessage
+        try {
+            stats = await readStats(target.host, signal)
+            signal.throwIfAborted()
+            recentSamples.set(id, { stats, sampledAt: performance.now() })
+            lastSampleError = undefined
+        } catch (error) {
+            if (signal.aborted) return null
+            errorMessage = error.message
+            if (lastSampleError !== errorMessage) orca.log(`Remote Stats check: ${errorMessage}`)
+            lastSampleError = errorMessage
+            remoteWorkspaces.delete(id)
+            recentSamples.delete(id)
+        }
+        await writeBar(statusItems(settings, target.name, stats, { error: errorMessage }), signal)
+        return Math.max(0, refreshMs - (performance.now() - started))
+    }
+
+    function schedule(delay) {
+        clearTimeout(timer)
+        timer = setTimeout(() => {
+            const id = workspaceId
+            if (!id) return
+            const next = new AbortController()
+            controller = next
+            running = (async () => {
+                let retryDelay = 15_000
+                try {
+                    retryDelay = await refresh(id, next.signal)
+                } catch (error) {
+                    if (!next.signal.aborted) orca.log(`Remote Stats: ${error.message}`)
+                }
+                if (!next.signal.aborted && retryDelay !== null) schedule(retryDelay)
+            })()
+        }, delay)
+    }
+
+    const settingsSubscription = orca.settings.onDidChange(() => {
+        controller?.abort()
+        if (workspaceId) schedule(0)
+    })
+    const workspaceSubscription = orca.events.on('workspace.changed', ({ context }) => {
+        const id = context?.workspaceId ?? null
+        if (id === workspaceId) return
+        workspaceId = id
+        displayedWorkspaceId = null
+        lastSampleError = undefined
+        clearTimeout(timer)
+        controller?.abort()
+        hideBar()
+        if (id) schedule(0)
+    })
+
+    function hideBar() {
+        void writeBar(hiddenItems).catch((error) => orca.log(`Remote Stats: ${error.message}`))
+    }
+    hideBar()
+
+    stop = async () => {
+        settingsSubscription.dispose()
+        workspaceSubscription.dispose()
+        clearTimeout(timer)
+        controller?.abort()
+        await running
+        await barWrites
+    }
+}
+
+export async function deactivate() {
+    await stop?.()
+    stop = undefined
+}
+
+function statusItems(settings, workspaceName, stats, { checking = false, error }) {
+    const hostname = stats?.hostname ?? workspaceName
+    const shortName = (settings.serverLabel.trim() || stats?.hostname.split('.')[0] || workspaceName).slice(0, 16)
+    const detail = checking ? 'Checking remote stats…' : error
+    const tooltip = detail ? `${hostname} · ${detail}` : hostname
+    const serverTooltip = tooltip.replace(/[\s\p{Cc}\p{Cf}]+/gu, ' ').slice(0, 256)
+    const memoryPercent = stats && Math.round(100 * stats.memoryUsed / stats.memoryTotal)
+    const values = stats && [
+        { text: formatPercent(stats.cpu), tooltip: `CPU ${stats.cpu}% utilized over one second` },
+        {
+            text: formatPercent(memoryPercent),
+            tooltip: `RAM ${memoryPercent}% used · ${formatSpace(stats.memoryUsed)} of ${formatSpace(stats.memoryTotal)}`
+        },
+        {
+            text: formatPercent(stats.diskUsedPercent),
+            tooltip: `Disk space · ${stats.diskUsedPercent}% used · ${formatSpace(stats.diskFree)} available of ${formatSpace(stats.diskTotal)} on /`
+        }
+    ]
+
+    return [
+        {
+            id: 'server',
+            text: shortName || 'Remote',
+            tooltip: serverTooltip,
+            visible: true
+        },
+        ...metrics.map(({ id, label, icon }, index) => ({
+            id,
+            icon,
+            text: values?.[index].text ?? (checking ? '…' : '—'),
+            tone: 'neutral',
+            tooltip: values?.[index].tooltip ?? `${label} · ${serverTooltip}`.slice(0, 256),
+            visible: true
+        }))
+    ]
+}
+
+function formatPercent(value) {
+    const digits = String(value)
+    // Orca renders plain text. These spaces match one sans-serif digit at status-bar size.
+    const padding = '\u2006\u2009\u2006'.repeat(Math.max(0, 3 - digits.length))
+    const fixedWidthDigits = digits.replace(/[0-9]/g, (digit) => String.fromCodePoint(0x1d7e2 + Number(digit)))
+    return `${padding}${fixedWidthDigits}%`
+}
+
+function formatSpace(kibibytes) {
+    const gibibytes = kibibytes / gib
+    return `${gibibytes >= 10 ? Math.round(gibibytes) : gibibytes.toFixed(1)} GiB`
+}
