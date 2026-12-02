@@ -4,6 +4,7 @@
   "id": "remote-stats",
   "name": "Remote Stats",
   "version": "0.2.0",
+  "license": "MIT",
   "description": "Show CPU, memory, disk usage, and uptime for the selected remote Linux workspace.",
   "cover": {
     "path": "assets/status-bar.png",
