@@ -4,9 +4,8 @@ Show the selected remote Linux workspace's server label, CPU utilization, RAM us
 
 ![Orca status bar showing CPU, RAM, and disk usage percentages and uptime in hours](docs/images/status-bar.png)
 
-> **Store version and this source differ.** Orca's plugin store has **v0.3.0**. This repository's
-> source also caches stats per server (see [Caching](#caching)), which no release has yet.
-> Everything else described here applies to both.
+> **v0.4.0 is not in Orca's plugin store yet.** The store has **v0.3.0**. v0.4.0 adds per-server
+> caching (see [Caching](#caching)); everything else described here applies to both.
 
 ## Requirements
 
@@ -139,7 +138,7 @@ Changing a setting starts a new check at once.
 
 ## Caching
 
-**Unreleased, in this repository's source only.** Remote Stats remembers, per server:
+**New in v0.4.0.** Remote Stats remembers, per server:
 
 - which SSH hostname or alias it resolved for that server's workspaces, and
 - the last successful sample from that hostname or alias.
@@ -151,7 +150,7 @@ A failed check forgets that server's lookup and sample, shows the error, and loo
 again on the next check. Both caches are kept in memory only and are cleared when Orca restarts
 the plugin's worker.
 
-**Store v0.3.0** caches per workspace instead: each project looks up its server separately, and
+**v0.3.0 and earlier** cache per workspace instead: each project looks up its server separately, and
 reuses its own last sample only when it is newer than the check delay.
 
 ## Troubleshooting
