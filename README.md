@@ -14,4 +14,4 @@ Show the selected remote Linux workspace's server label, CPU utilization, RAM us
 
 Checks run without an Orca tab or a long-running sampler on the server. If a check fails, hover over the server label for the error.
 
-The activity, layers, and disk icons show CPU, RAM, and disk usage as percentages. CPU utilization is averaged over five seconds per check. RAM usage is total memory minus available memory, so reclaimable cache counts as available. Disk usage is the root filesystem's used percentage as reported by `df`. The clock icon shows uptime in completed hours. Hover over it to see hours and minutes since boot.
+The activity, layers, and disk icons show CPU, RAM, and disk usage as percentages. CPU utilization is averaged over five seconds per check. RAM usage is total memory minus available memory, so reclaimable cache counts as available. Disk usage is the root filesystem's used percentage as reported by `df`. The clock icon shows uptime in completed hours, or in completed days once the server has been up for a day. Hover over it to see the days, hours and minutes since boot.

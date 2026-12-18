@@ -107,8 +107,8 @@ test('samples the selected remote host, hides on local, and discards late result
         assert.deepEqual(['cpu', 'memory', 'disk'].map((id) => bar.get(id).icon), ['activity', 'layers', 'database'])
         assert.ok(['cpu', 'memory', 'disk', 'uptime'].every((id) => bar.get(id).tone === 'neutral'))
         assert.match(bar.get('disk').tooltip, /20 GiB available of 100 GiB/)
-        assert.equal(bar.get('uptime').text, '◷ \u{1d7e4}\u{1d7e6}h')
-        assert.equal(bar.get('uptime').tooltip, 'Uptime 24h 21m')
+        assert.equal(bar.get('uptime').text, '◷ \u{1d7e3}d')
+        assert.equal(bar.get('uptime').tooltip, 'Uptime 1d 0h 21m')
 
         settings.useServerShortName = false
         settingsChanged()

@@ -148,8 +148,6 @@ function statusItems(settings, workspaceName, stats, { checking = false, error }
     const tooltip = detail ? `${hostname} · ${detail}` : hostname
     const serverTooltip = tooltip.replace(/[\s\p{Cc}\p{Cf}]+/gu, ' ').slice(0, 256)
     const memoryPercent = stats && Math.round(100 * stats.memoryUsed / stats.memoryTotal)
-    const uptimeHours = stats && Math.floor(stats.uptimeSeconds / 3600)
-    const uptimeMinutes = stats && Math.floor((stats.uptimeSeconds % 3600) / 60)
     const values = stats && [
         { text: formatPercent(stats.cpu), tooltip: `CPU ${stats.cpu}% utilized over five seconds` },
         {
@@ -160,10 +158,7 @@ function statusItems(settings, workspaceName, stats, { checking = false, error }
             text: formatPercent(stats.diskUsedPercent),
             tooltip: `Disk space · ${stats.diskUsedPercent}% used · ${formatSpace(stats.diskFree)} available of ${formatSpace(stats.diskTotal)} on /`
         },
-        {
-            text: `◷ ${tabularDigits(uptimeHours)}h`,
-            tooltip: `Uptime ${uptimeHours}h ${uptimeMinutes}m`
-        }
+        formatUptime(stats.uptimeSeconds)
     ]
 
     return [
@@ -182,6 +177,15 @@ function statusItems(settings, workspaceName, stats, { checking = false, error }
             visible: true
         }))
     ]
+}
+
+export function formatUptime(seconds) {
+    const days = Math.floor(seconds / 86_400)
+    const hours = Math.floor(seconds / 3600)
+    const minutes = Math.floor((seconds % 3600) / 60)
+    return days > 0
+        ? { text: `◷ ${tabularDigits(days)}d`, tooltip: `Uptime ${days}d ${hours % 24}h ${minutes}m` }
+        : { text: `◷ ${tabularDigits(hours)}h`, tooltip: `Uptime ${hours}h ${minutes}m` }
 }
 
 function formatPercent(value) {
