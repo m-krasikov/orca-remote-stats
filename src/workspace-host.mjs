@@ -68,11 +68,17 @@ function sshHostName(value) {
     if (isIP(host) || /^[a-z0-9_][a-z0-9_.-]*$/i.test(host)) return host
 }
 
+export function orcaCliPath(execPath, platform) {
+    if (platform === 'darwin') {
+        // Plugin workers run as Orca.app/Contents/Frameworks/Orca Helper.app/...; the CLI lives in the outer bundle.
+        const bundle = /^(.*?\.app)\/Contents\//.exec(execPath)?.[1] ?? join(dirname(execPath), '..', '..')
+        return join(bundle, 'Contents', 'Resources', 'bin', 'orca')
+    }
+    return join(dirname(execPath), 'resources', 'bin', platform === 'win32' ? 'orca.exe' : 'orca-ide')
+}
+
 async function runOrca(args, environmentId, signal) {
-    const appDirectory = dirname(process.execPath)
-    const binary = process.platform === 'darwin'
-        ? join(appDirectory, '..', 'Resources', 'bin', 'orca')
-        : join(appDirectory, 'resources', 'bin', process.platform === 'win32' ? 'orca.exe' : 'orca-ide')
+    const binary = orcaCliPath(process.execPath, process.platform)
     const env = { ...process.env }
     // Orca's worker environment omits APPDATA, which its Windows CLI needs for the default profile.
     if (process.platform === 'win32') env.APPDATA ??= join(homedir(), 'AppData', 'Roaming')
