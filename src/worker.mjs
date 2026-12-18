@@ -17,8 +17,10 @@ export default function activate(orca, { findHost = findWorkspaceHost, readStats
     let timer
     let controller
     let running
-    const remoteWorkspaces = new Map()
-    const recentSamples = new Map()
+    // In memory only, so both reset when the worker restarts. Targets are keyed by the workspace's host,
+    // samples by the SSH hostname or alias they came from, so projects on one server share them.
+    const serverTargets = new Map()
+    const serverSamples = new Map()
     let barWrites = Promise.resolve()
     let workspaceId = null
     let displayedWorkspaceId = null
@@ -39,26 +41,28 @@ export default function activate(orca, { findHost = findWorkspaceHost, readStats
 
     async function refresh(id, signal) {
         const started = performance.now()
-        let target = remoteWorkspaces.get(id)
+        const { workspaces } = await orca.host.call('workspace.list', {}, { signal })
+        const workspace = workspaces.find((item) => item.id === id)
+        if (workspace && !/^(ssh|runtime):/.test(workspace.hostId ?? '')) {
+            await writeBar(hiddenItems, signal)
+            return null
+        }
+
+        const targetKey = workspace ? workspace.hostId : `workspace:${id}`
+        let target = serverTargets.get(targetKey)
         if (!target) {
-            const { workspaces } = await orca.host.call('workspace.list', {}, { signal })
-            const workspace = workspaces.find((item) => item.id === id)
-            if (workspace && !/^(ssh|runtime):/.test(workspace.hostId ?? '')) {
-                await writeBar(hiddenItems, signal)
-                return null
-            }
             target = await findHost(id, workspace, signal)
             signal.throwIfAborted()
             if (!target) return 15_000
-            remoteWorkspaces.set(id, target)
+            serverTargets.set(targetKey, target)
         }
+        const name = workspace?.name ?? target.name
 
         const { settings } = await orca.host.call('settings.get', {}, { signal })
         const refreshMs = settings.refreshSeconds * 1000
         if (displayedWorkspaceId !== id) {
-            const cached = recentSamples.get(id)
-            const sample = cached && performance.now() - cached.sampledAt < refreshMs ? cached.stats : undefined
-            await writeBar(statusItems(settings, target.name, sample, { checking: true }), signal)
+            const cached = target.host ? serverSamples.get(target.host) : undefined
+            await writeBar(statusItems(settings, name, cached, { checking: true }), signal)
             signal.throwIfAborted()
             displayedWorkspaceId = id
         }
@@ -69,17 +73,17 @@ export default function activate(orca, { findHost = findWorkspaceHost, readStats
         try {
             stats = await readStats(target.host, signal)
             signal.throwIfAborted()
-            recentSamples.set(id, { stats, sampledAt: performance.now() })
+            serverSamples.set(target.host, stats)
             lastSampleError = undefined
         } catch (error) {
             if (signal.aborted) return null
             errorMessage = error.message
             if (lastSampleError !== errorMessage) orca.log(`Remote Stats check: ${errorMessage}`)
             lastSampleError = errorMessage
-            remoteWorkspaces.delete(id)
-            recentSamples.delete(id)
+            serverTargets.delete(targetKey)
+            if (target.host) serverSamples.delete(target.host)
         }
-        await writeBar(statusItems(settings, target.name, stats, { error: errorMessage }), signal)
+        await writeBar(statusItems(settings, name, stats, { error: errorMessage }), signal)
         return Math.max(0, refreshMs - (performance.now() - started))
     }
 
@@ -144,7 +148,9 @@ function statusItems(settings, workspaceName, stats, { checking = false, error }
     const serverLabel = settings.useServerShortName === false
         ? 'SSH'
         : (stats?.hostname.split('.')[0] || workspaceName).slice(0, 16)
-    const detail = checking ? 'Checking remote stats…' : error
+    const detail = checking
+        ? stats ? 'Showing last sample · Checking remote stats…' : 'Checking remote stats…'
+        : error
     const tooltip = detail ? `${hostname} · ${detail}` : hostname
     const serverTooltip = tooltip.replace(/[\s\p{Cc}\p{Cf}]+/gu, ' ').slice(0, 256)
     const memoryPercent = stats && Math.round(100 * stats.memoryUsed / stats.memoryTotal)
